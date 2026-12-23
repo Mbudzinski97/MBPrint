@@ -79,6 +79,14 @@ input:focus,textarea:focus,select:focus{border-color:var(--gold)}
 .nmb:hover{color:var(--gold)}
 .nmb:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .paint{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}.paint input{width:18px;height:18px;accent-color:var(--gold)}
+.collage{display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%;gap:2px}.collage.c1{grid-template-columns:1fr}
+.collage img{width:100%;height:100%;object-fit:cover;display:block;min-height:0}.collage.c3 img:first-child{grid-row:span 2}
+.cont{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cont li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line-soft);border-radius:4px;padding:6px;background:var(--surface-2)}
+.cont .t{width:64px;height:48px;border-radius:3px;overflow:hidden;background:var(--surface);display:grid;place-items:center}.cont .t img{width:100%;height:100%;object-fit:cover}.cont .t svg{width:26px;height:auto;opacity:.5}
+.cont .nmb{font:600 15px var(--font-body);letter-spacing:0}
+.cont .sub{font-size:12px;color:var(--muted)}
+.back{all:unset;cursor:pointer;color:var(--gold);font-size:14px}.back:hover{text-decoration:underline}
 .more{font-size:12px;color:var(--gold);margin-top:-4px}
 dialog.mod{border:1px solid var(--gold);border-radius:8px;background:var(--surface);color:var(--ink);padding:0;width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 dialog.mod::backdrop{background:rgba(8,12,10,.72)}
@@ -103,7 +111,7 @@ dialog.mod::backdrop{background:rgba(8,12,10,.72)}
 .spec b{color:var(--ink);font-weight:600}
 @media (max-width:760px){.mod .in{grid-template-columns:minmax(0,1fr);padding:16px}}
 .bundle .items{margin:0;padding-left:18px;font-size:14px}
-.bundle .was{text-decoration:line-through;color:var(--muted);font:400 14px var(--font-num);margin-right:8px}
+.was{text-decoration:line-through;color:var(--muted);font:400 14px var(--font-num);margin-right:8px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px;margin-top:26px}
 .panel h2{margin-bottom:4px}
 .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -273,10 +281,13 @@ function cardM(m){
   <div class="price">${money(m.price)} <small>za sztukę</small></div>${dp}${paintBox('m',m.id)}
   <div class="qty"><button type="button" data-d="-1" data-m="${esc(m.id)}" aria-label="Mniej: ${esc(m.name)}">−</button><input type="number" min="0" max="999" step="1" inputmode="numeric" value="${q}" data-m="${esc(m.id)}" aria-label="Ilość: ${esc(m.name)}"><button type="button" data-d="1" data-m="${esc(m.id)}" aria-label="Więcej: ${esc(m.name)}">+</button></div></article>`;
 }
+const covers=b=>{const seen=new Set(),o=[];b.items.forEach(it=>{const m=mById(it.modelId);if(m&&!seen.has(m.id)){seen.add(m.id);const u=m.photo||photosOf(m)[0];if(u)o.push({m,u});}});return o;};
 function cardB(b){
-  const q=qb(b.id);
-  return `<article class="card bundle${q?' on':''}" data-b="${esc(b.id)}"><h3 class="nm">${esc(b.name)}</h3>
-  <ul class="items">${b.items.map(i=>`<li>${i.qty} × ${esc(i.name)}</li>`).join('')}</ul>
+  const q=qb(b.id),cv=covers(b).slice(0,4);
+  const more=`<div class="more">Zawartość paczki, zdjęcia i opis</div>`;
+  return `<article class="card bundle${q?' on':''}" data-b="${esc(b.id)}"><button type="button" class="zoom" data-openb="${esc(b.id)}" aria-label="Zobacz zawartość paczki: ${esc(b.name)}"><div class="ph">${cv.length?`<div class="collage c${cv.length}">${cv.map(c=>`<img src="${esc(c.u)}" alt="" loading="lazy">`).join('')}</div>`:PH}</div></button>
+  <h3 class="nm"><button type="button" class="nmb" data-openb="${esc(b.id)}">${esc(b.name)}</button></h3>
+  <ul class="items">${b.items.map(i=>`<li>${i.qty} × ${esc(i.name)}</li>`).join('')}</ul>${more}
   <div class="price">${b.disc>0?`<span class="was">${money(b.base)}</span>`:''}${money(b.price)} <small>za paczkę${b.disc>0?` (−${b.disc}%)`:''}</small></div>${paintBox('b',b.id)}
   <div class="qty"><button type="button" data-d="-1" data-b="${esc(b.id)}" aria-label="Mniej paczek: ${esc(b.name)}">−</button><input type="number" min="0" max="99" step="1" inputmode="numeric" value="${q}" data-b="${esc(b.id)}" aria-label="Ilość paczek: ${esc(b.name)}"><button type="button" data-d="1" data-b="${esc(b.id)}" aria-label="Więcej paczek: ${esc(b.name)}">+</button></div></article>`;
 }
@@ -299,6 +310,7 @@ function updateQty(el,v){
   refresh();
 }
 document.addEventListener('click',e=>{
+  const ob=e.target.closest('[data-openb]');if(ob){openBundle(ob.dataset.openb);return;}
   const o=e.target.closest('[data-open]');if(o){openMod(o.dataset.open,o);return;}
   const t=e.target.closest('[data-tab]');if(t){setTab(t.dataset.tab);return;}
   const b=e.target.closest('button[data-d]');if(!b)return;
@@ -403,15 +415,16 @@ $('f').addEventListener('submit',async ev=>{
 
 /* okno figurki */
 const mod=$('mod');let gi=0,gm=null,opener=null;
+let gph=[],curB=null,backB=null,lastB=null,lastWasBundle=false;
 function galShow(i){
-  const ph=photosOf(gm);if(!ph.length)return;
+  const ph=gph;if(!ph.length)return;
   gi=(i+ph.length)%ph.length;
   const im=$('gImg');if(im)im.src=ph[gi];
   const c=$('gCnt');if(c)c.textContent=(gi+1)+' / '+ph.length;
   document.querySelectorAll('#gThumbs button').forEach((b,k)=>b.setAttribute('aria-current',k===gi));
 }
 function openMod(id,from){
-  const m=mById(id);if(!m)return;gm=m;gi=0;opener=from||null;
+  lastWasBundle=false;const m=mById(id);if(!m)return;gm=m;gi=0;opener=from||null;backB=curB;curB=null;gph=photosOf(m);
   const ph=photosOf(m);const q=qm(m.id);
   const meta=[m.role?['Typ',m.role]:null,m.scaleMm?['Wysokość',m.scaleMm+' mm']:null,m.baseMm?['Podstawka',m.baseMm+' mm']:null].filter(Boolean);
   const dp=tierHints(m).length?`<div class="meta">${tierHints(m).join('<br>')}</div>`:'';
@@ -423,20 +436,45 @@ function openMod(id,from){
     <p class="desc">${esc(m.desc||'Figurka z własnego projektu, drukowana w żywicy 8K. Niepomalowana, gotowa do podkładu i malowania.')}</p>
     ${paintBox('m',m.id)}
     <div class="qty"><button type="button" data-d="-1" data-m="${esc(m.id)}" aria-label="Mniej: ${esc(m.name)}">−</button><input type="number" min="0" max="999" step="1" inputmode="numeric" value="${q}" data-m="${esc(m.id)}" aria-label="Ilość: ${esc(m.name)}"><button type="button" data-d="1" data-m="${esc(m.id)}" aria-label="Więcej: ${esc(m.name)}">+</button></div>
-    <button class="btn ghost" type="button" id="mDone">Wróć do katalogu</button></div>`;
+    ${backB?'<button class="back" type="button" id="mBack">← Wróć do paczki</button>':''}<button class="btn ghost" type="button" id="mDone">Wróć do katalogu</button></div>`;
   if(ph.length)galShow(0);
+  if(!mod.open){try{mod.showModal();}catch(e){mod.setAttribute('open','');}}
+}
+
+function openBundle(id){
+  const b=DATA.bundles.find(x=>x.id===id);if(!b)return;
+  lastWasBundle=true;lastB=id;curB=id;backB=null;gm=null;gi=0;
+  const cv=covers(b);gph=cv.map(c=>c.m.photos&&c.m.photos.length?c.m.photos[0]:c.u);
+  const q=qb(b.id);const pcs=bpcs(b);
+  const rows=b.items.map(it=>{
+    const m=mById(it.modelId);const u=m&&(m.photo||photosOf(m)[0]);
+    const sub=m?[m.role,m.scaleMm?m.scaleMm+' mm':''].filter(Boolean).join(' · '):'';
+    return `<li><span class="t">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:PH}</span><span style="min-width:0">${m?`<button type="button" class="nmb" data-open="${esc(m.id)}">${esc(it.name)}</button>`:`<b>${esc(it.name)}</b>`}<div class="sub">${esc(sub)}</div></span><b style="font-family:var(--font-num)">${it.qty} szt.</b></li>`;
+  }).join('');
+  const save=b.disc>0?`<div class="meta">Taniej o ${money(r2(b.base-b.price))} niż przy zakupie osobno.</div>`:'';
+  $('mBody').innerHTML=`<div class="gal"><div class="big">${gph.length?`<img id="gImg" alt="${esc(b.name)}">`:PH}${gph.length>1?`<button type="button" class="nav prev" id="gPrev" aria-label="Poprzednie zdjęcie">‹</button><button type="button" class="nav next" id="gNext" aria-label="Następne zdjęcie">›</button><span class="cnt" id="gCnt"></span>`:''}</div>
+    ${gph.length>1?`<div class="thumbs" id="gThumbs">${gph.map((u,k)=>`<button type="button" data-g="${k}" aria-label="Zdjęcie ${k+1}"><img src="${esc(u)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}</div>
+   <div class="info"><h2 id="mTitle">${esc(b.name)}</h2>
+    <div class="price">${b.disc>0?`<span class="was">${money(b.base)}</span>`:''}${money(b.price)} <small>za paczkę (${pcs} figurek${b.disc>0?`, −${b.disc}%`:''})</small></div>${save}
+    ${b.desc?`<p class="desc">${esc(b.desc)}</p>`:''}
+    <h3>Zawartość paczki</h3><ul class="cont">${rows}</ul>
+    ${paintBox('b',b.id)}
+    <div class="qty"><button type="button" data-d="-1" data-b="${esc(b.id)}" aria-label="Mniej paczek: ${esc(b.name)}">−</button><input type="number" min="0" max="99" step="1" inputmode="numeric" value="${q}" data-b="${esc(b.id)}" aria-label="Ilość paczek: ${esc(b.name)}"><button type="button" data-d="1" data-b="${esc(b.id)}" aria-label="Więcej paczek: ${esc(b.name)}">+</button></div>
+    <button class="btn ghost" type="button" id="mDone">Wróć do katalogu</button></div>`;
+  if(gph.length)galShow(0);
   if(!mod.open){try{mod.showModal();}catch(e){mod.setAttribute('open','');}}
 }
 function closeMod(){try{mod.close();}catch(e){mod.removeAttribute('open');}}
 mod.addEventListener('click',e=>{
   if(e.target===mod){closeMod();return;}
   if(e.target.closest('#mClose')||e.target.closest('#mDone')){closeMod();return;}
+  if(e.target.closest('#mBack')){const id=backB;if(id)openBundle(id);return;}
   if(e.target.closest('#gPrev')){galShow(gi-1);return;}
   if(e.target.closest('#gNext')){galShow(gi+1);return;}
   const g=e.target.closest('[data-g]');if(g)galShow(Number(g.dataset.g));
 });
-mod.addEventListener('keydown',e=>{if(!photosOf(gm||{}).length)return;if(e.key==='ArrowLeft'){galShow(gi-1);}else if(e.key==='ArrowRight'){galShow(gi+1);}});
-mod.addEventListener('close',()=>{renderCatalog();if(gm){const b=document.querySelector(`.zoom[data-open="${CSS.escape(gm.id)}"]`);if(b)b.focus();}});
+mod.addEventListener('keydown',e=>{if(!gph.length)return;if(e.key==='ArrowLeft'){galShow(gi-1);}else if(e.key==='ArrowRight'){galShow(gi+1);}});
+mod.addEventListener('close',()=>{renderCatalog();curB=null;backB=null;const sel=gm&&!lastWasBundle?`.zoom[data-open="${CSS.escape(gm.id)}"]`:(lastB?`.zoom[data-openb="${CSS.escape(lastB)}"]`:null);if(sel){const b=document.querySelector(sel);if(b)b.focus();}});
 
 /* teksty i start */
 document.title=DATA.brand;$('brandName').textContent=DATA.brand;$('ftBrand').textContent=DATA.brand;$('yr').textContent=new Date().getFullYear();
